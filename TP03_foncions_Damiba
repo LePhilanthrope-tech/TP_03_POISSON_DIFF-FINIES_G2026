@@ -19,6 +19,36 @@ function [x,U,rho]=poisson1d(N,f,alpha,beta)
     rho=norm((A*Uint-b)/h^2,%inf);   // residu de A_h U = F
 endfunction
 
+ici=get_absolute_file_path("CM03_experiences_Scilab.sce");
+exec(ici+"CM03_fonctions_Scilab.sci",-1);
+if exists("GRAPHIQUES")==0 then GRAPHIQUES=%f; end
+sortie=ici+"resultats_CM03"+filesep();
+if ~isdir(sortie) then mkdir(sortie); end
+deff("y=zero(x)","y=zeros(x)");
+deff("y=deux(x)","y=2*ones(x)");
+deff("y=sinus(x)","y=%pi^2*sin(%pi*x)");
+// 1. Tests independants : affine et quadratique, bords non nuls.
+for N=[4 10 20]
+ [x,U,rho]=poisson1d(N,zero,1,3);
+ assert_checktrue(norm(U-(1+2*x),%inf)<1d-10);
+ [x,U,rho]=poisson1d(N,deux,0,1);
+ assert_checktrue(norm(U-(2*x-x.^2),%inf)<1d-10);
+end
+// 2. Poisson sinusoidal : N,h,Einf,E2h,p,rho.
+Ns=[20 40 80]; tab=zeros(3,6);
+for j=1:3
+ N=Ns(j); [x,U,rho]=poisson1d(N,sinus,0,0); er=U-sin(%pi*x);
+ tab(j,1:4)=[N,1/N,norm(er,%inf),sqrt(sum(er(2:N).^2)/N)];tab(j,6)=rho;
+ if N==20 then csvWrite([x,U,sin(%pi*x),er],sortie+"poisson_profil.csv");end
+end
+tab(1:2,5)=log(tab(1:2,3)./tab(2:3,3))/log(2);tab(3,5)=%nan;
+assert_checktrue(and(abs(tab(1:2,5)-2)<0.01));
+csvWrite(tab,sortie+"poisson_convergence.csv");
+// 3. Chaleur lisse : profils a t=0,0.025,0.05,0.1.
+x=(0:20)'/20; profils=[x,sin(%pi*x)];
+for T=[0.025 0.05 0.1]
+ [x,U,r,H,dt]=chaleurFTCS(20,T,0.4,0);profils=[profils,U];
+end
 function [x,U]=poisson1d_faux(N,f,alpha,beta)
     // VERSION VOLONTAIREMENT ERRONEE, pour le diagnostic uniquement :
     // b(1)=alpha ecrase la source au premier noeud.
